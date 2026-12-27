@@ -1,0 +1,448 @@
+--- /Users/simon/.gemini/antigravity/scratch/clawhunt-b6/runtime-tx-retry-22611/starter/engine.py	2026-12-27 20:37:56
++++ /Users/simon/.gemini/antigravity/scratch/clawhunt-b6/runtime-tx-retry-22611/trial/engine.py	2026-12-27 20:51:30
+@@ -105,9 +105,19 @@
+ 
+ 
+ @dataclass
++class Checkpoint:
++    write_set: Dict[str, Any]
++    emit_buf: List[Dict[str, Any]]
++    locals: Dict[str, Any]
++
++
++@dataclass
+ class Frame:
+     ops: List[Dict[str, Any]]
+     idx: int = 0
++    is_or_else_first: bool = False
++    second_ops: Optional[List[Dict[str, Any]]] = None
++    checkpoint: Optional[Checkpoint] = None
+ 
+     def done(self) -> bool:
+         return self.idx >= len(self.ops)
+@@ -137,6 +147,7 @@
+     locals: Dict[str, Any] = field(default_factory=dict)
+     read_set: Dict[str, int] = field(default_factory=dict)
+     write_set: Dict[str, Any] = field(default_factory=dict)
++    emit_buf: List[Dict[str, Any]] = field(default_factory=list)
+     watched_vars: Set[str] = field(default_factory=set)
+ 
+     committed_read_set: Dict[str, int] = field(default_factory=dict)
+@@ -148,27 +159,8 @@
+ 
+ 
+ class STMRuntime:
+-    """Starter deterministic transactional runtime skeleton.
++    """Deterministic optimistic STM runtime enforcing strict serializability and opacity."""
+ 
+-    TODO (Expert STM Features):
+-      1. Read/Write-Set Isolation, Atomicity & Opacity:
+-         Buffer writes per attempt (RYOW); validate read-set on every global
+-         read (strict opacity) and at commit; commit atomically.
+-      2. Conflict Detection & Zero-Side-Effect Rollback:
+-         Buffer `emit` events until commit; prevent write-skew and lost updates;
+-         roll back all tentative state on conflict, abort, assert, or cancel.
+-      3. Anti-Starvation Contention Management:
+-         Escalate transactions reaching `conflict_retries >= starvation_threshold`
+-         to deterministic contention reservation; release on commit/abort/park/cancel.
+-      4. Blocking `retry()` & Composable `or_else(first, second)`:
+-         Validate read-set before parking on `retry()` (prevent lost wakeups);
+-         unsubscribe woken waiters from all TVars; support nested `or_else` with
+-         checkpoint rollback of `first` and union read-set retention.
+-      5. Cancellation & Wait-Queue Cleanup:
+-         Enforce `cancel_at` and `deadline` across all states with zero dangling
+-         watchers and zero ghost wakeups.
+-    """
+-
+     def __init__(self, workload: Dict[str, Any]) -> None:
+         cfg = workload.get("config") or {}
+         self.max_ticks: int = int(cfg.get("max_ticks", 500))
+@@ -194,12 +186,20 @@
+             self.tx_order.append(tx.tx_id)
+ 
+         self.ready_queue: deque[str] = deque()
++        self.reserved_tx_id: Optional[str] = None
+         self.events: List[Dict[str, Any]] = []
+         self.commits: List[Dict[str, Any]] = []
+         self.commit_seq: int = 0
+         self.ghost_wakeups: int = 0
+         self.ticks_executed: int = 0
+ 
++    def _clear_attempt_state(self, tx: TxState) -> None:
++        tx.locals = {}
++        tx.read_set = {}
++        tx.write_set = {}
++        tx.emit_buf = []
++        tx.stack = []
++
+     def _start_attempt(self, tx: TxState) -> None:
+         tx.active = True
+         tx.attempts += 1
+@@ -207,15 +207,151 @@
+         tx.locals = {}
+         tx.read_set = {}
+         tx.write_set = {}
++        tx.emit_buf = []
+         tx.stack = [Frame(ops=tx.ops, idx=0)]
+         self._trim_stack(tx)
+ 
+     def _trim_stack(self, tx: TxState) -> None:
+         while tx.stack and tx.stack[-1].done():
+             tx.stack.pop()
++
++    def _validate_read_set(self, tx: TxState) -> bool:
++        return all(self.tvars[var].version == ver for var, ver in tx.read_set.items())
++
++    def _unsubscribe_all(self, tx: TxState) -> None:
++        for var in list(tx.watched_vars):
++            watchers = self.tvars[var].watchers
++            if tx.tx_id in watchers:
++                watchers.remove(tx.tx_id)
++        tx.watched_vars.clear()
++
++    def _remove_from_ready(self, tx_id: str) -> None:
++        if tx_id in self.ready_queue:
++            self.ready_queue = deque(wid for wid in self.ready_queue if wid != tx_id)
++
++    def _release_reservation(self, tx_id: str) -> None:
++        if self.reserved_tx_id == tx_id:
++            self.reserved_tx_id = None
++
++    def _requeue_after_retry(self, tx: TxState) -> None:
++        self._clear_attempt_state(tx)
++        tx.active = False
++        tx.status = "ready"
++        if self.reserved_tx_id != tx.tx_id:
++            self.ready_queue.append(tx.tx_id)
++
++    def _terminate_tx(
++        self,
++        tx: TxState,
++        status: str,
++        tick: int,
++        abort_reason: Optional[str] = None,
++    ) -> None:
++        self._clear_attempt_state(tx)
++        self._unsubscribe_all(tx)
++        self._remove_from_ready(tx.tx_id)
++        self._release_reservation(tx.tx_id)
++        tx.active = False
++        tx.status = status
++        tx.terminal_tick = tick
++        if abort_reason is not None:
++            tx.abort_reason = abort_reason
++
++    def _wake_watchers(self, written_vars: List[str]) -> None:
++        to_wake: Set[str] = set()
++        for var in written_vars:
++            for wid in list(self.tvars[var].watchers):
++                to_wake.add(wid)
++        if not to_wake:
++            return
++        ordered = sorted(to_wake, key=lambda wid: (-self.txs[wid].priority, wid))
++        for wid in ordered:
++            wtx = self.txs[wid]
++            self._unsubscribe_all(wtx)
++            if wtx.status != "waiting":
++                self.ghost_wakeups += 1
++                continue
++            wtx.status = "ready"
++            if wid not in self.ready_queue and self.reserved_tx_id != wid:
++                self.ready_queue.append(wid)
+ 
++    def _commit_tx(self, tx: TxState, tick: int) -> bool:
++        if not self._validate_read_set(tx):
++            tx.conflict_retries += 1
++            self._requeue_after_retry(tx)
++            return False
++
++        self.commit_seq += 1
++        written_vars = sorted(tx.write_set.keys())
++        new_versions: Dict[str, int] = {}
++        for var in written_vars:
++            self.tvars[var].value = copy.deepcopy(tx.write_set[var])
++            self.tvars[var].version += 1
++            new_versions[var] = self.tvars[var].version
++
++        self.commits.append({
++            "commit_seq": self.commit_seq,
++            "tx_id": tx.tx_id,
++            "tick": tick,
++            "reads": dict(tx.read_set),
++            "writes": copy.deepcopy(tx.write_set),
++            "new_versions": new_versions,
++        })
++        for ev in tx.emit_buf:
++            self.events.append({
++                "tx_id": ev["tx_id"],
++                "event": ev["event"],
++                "data": copy.deepcopy(ev["data"]),
++                "commit_seq": self.commit_seq,
++                "tick": tick,
++            })
++
++        tx.committed_read_set = dict(tx.read_set)
++        tx.committed_write_set = copy.deepcopy(tx.write_set)
++        tx.status = "committed"
++        tx.active = False
++        tx.commit_seq = self.commit_seq
++        tx.commit_tick = tick
++        tx.terminal_tick = tick
++        self._clear_attempt_state(tx)
++        self._release_reservation(tx.tx_id)
++        if written_vars:
++            self._wake_watchers(written_vars)
++        return True
++
++    def _handle_retry(self, tx: TxState) -> bool:
++        while tx.stack:
++            popped = tx.stack.pop()
++            if popped.is_or_else_first:
++                cp = popped.checkpoint
++                assert cp is not None
++                tx.write_set = copy.deepcopy(cp.write_set)
++                tx.emit_buf = copy.deepcopy(cp.emit_buf)
++                tx.locals = copy.deepcopy(cp.locals)
++                if popped.second_ops:
++                    tx.stack.append(Frame(ops=popped.second_ops, idx=0))
++                return True
++
++        # Top-level retry: validate read-set first to prevent lost wakeups.
++        if not self._validate_read_set(tx):
++            tx.stale_retries += 1
++            self._requeue_after_retry(tx)
++            return False
++
++        watch_vars = sorted(tx.read_set.keys())
++        self._clear_attempt_state(tx)
++        self._release_reservation(tx.tx_id)
++        tx.active = False
++        tx.status = "waiting"
++        tx.parks += 1
++        for var in watch_vars:
++            if tx.tx_id not in self.tvars[var].watchers:
++                self.tvars[var].watchers.append(tx.tx_id)
++            tx.watched_vars.add(var)
++        return False
++
+     def _has_future_activity(self, tick: int) -> bool:
+-        if self.ready_queue:
++        if self.reserved_tx_id is not None or self.ready_queue:
+             return True
+         for tx in self.txs.values():
+             if tx.status == "pending" and tx.submit_at >= tick:
+@@ -227,6 +363,23 @@
+                     return True
+         return False
+ 
++    def _select_next_tx(self) -> Optional[TxState]:
++        if self.reserved_tx_id is not None:
++            return self.txs[self.reserved_tx_id]
++        if not self.ready_queue:
++            return None
++        starved = [
++            self.txs[tx_id]
++            for tx_id in self.ready_queue
++            if self.txs[tx_id].conflict_retries >= self.starvation_threshold
++        ]
++        if starved:
++            chosen = min(starved, key=lambda t: (-t.priority, t.submit_at, t.tx_id))
++            self._remove_from_ready(chosen.tx_id)
++            self.reserved_tx_id = chosen.tx_id
++            return chosen
++        return self.txs[self.ready_queue.popleft()]
++
+     def _step_tx(self, tx: TxState, tick: int) -> None:
+         if not tx.active:
+             self._start_attempt(tx)
+@@ -236,27 +389,7 @@
+         for _ in range(self.quantum):
+             self._trim_stack(tx)
+             if not tx.stack:
+-                self.commit_seq += 1
+-                new_versions: Dict[str, int] = {}
+-                for var in sorted(tx.write_set.keys()):
+-                    self.tvars[var].version += 1
+-                    new_versions[var] = self.tvars[var].version
+-                self.commits.append({
+-                    "commit_seq": self.commit_seq, "tx_id": tx.tx_id, "tick": tick,
+-                    "reads": dict(tx.read_set), "writes": copy.deepcopy(tx.write_set),
+-                    "new_versions": new_versions,
+-                })
+-                for ev in self.events:
+-                    if ev["tx_id"] == tx.tx_id and ev["commit_seq"] == 0:
+-                        ev["commit_seq"] = self.commit_seq
+-                        ev["tick"] = tick
+-                tx.status = "committed"
+-                tx.active = False
+-                tx.commit_seq = self.commit_seq
+-                tx.commit_tick = tick
+-                tx.terminal_tick = tick
+-                tx.committed_read_set = dict(tx.read_set)
+-                tx.committed_write_set = copy.deepcopy(tx.write_set)
++                self._commit_tx(tx, tick)
+                 return
+ 
+             frame = tx.stack[-1]
+@@ -270,86 +403,124 @@
+                 tx.locals[instr["into"]] = eval_expr(instr["val"], tx.locals)
+             elif op == "read":
+                 var = instr["var"]
+-                tvar = self.tvars[var]
+-                val = copy.deepcopy(tvar.value)
+                 if var in tx.write_set:
++                    val = copy.deepcopy(tx.write_set[var])
+                     tx.observations.append({
+-                        "attempt": tx.attempts, "var": var, "value": copy.deepcopy(val),
+-                        "version": None, "source": "write_set", "tick": tick,
++                        "attempt": tx.attempts,
++                        "var": var,
++                        "value": copy.deepcopy(val),
++                        "version": None,
++                        "source": "write_set",
++                        "tick": tick,
+                     })
+                 else:
++                    if not self._validate_read_set(tx):
++                        tx.conflict_retries += 1
++                        self._requeue_after_retry(tx)
++                        return
++                    tvar = self.tvars[var]
++                    val = copy.deepcopy(tvar.value)
+                     tx.read_set[var] = tvar.version
+                     tx.observations.append({
+-                        "attempt": tx.attempts, "var": var, "value": copy.deepcopy(val),
+-                        "version": tvar.version, "source": "tvar", "tick": tick,
++                        "attempt": tx.attempts,
++                        "var": var,
++                        "value": copy.deepcopy(val),
++                        "version": tvar.version,
++                        "source": "tvar",
++                        "tick": tick,
+                     })
+                 tx.locals[instr["into"]] = val
+             elif op == "write":
+                 var = instr["var"]
+                 val = eval_expr(instr["val"], tx.locals)
+-                # Starter limitation: mutates TVar directly without buffering
+-                self.tvars[var].value = copy.deepcopy(val)
+                 tx.write_set[var] = copy.deepcopy(val)
+             elif op == "emit":
+                 data = eval_expr(instr.get("data", {}), tx.locals)
+-                # Starter limitation: emits immediately rather than buffering
+-                self.events.append({
+-                    "tx_id": tx.tx_id, "event": instr["event"],
+-                    "data": copy.deepcopy(data), "commit_seq": 0, "tick": tick,
++                tx.emit_buf.append({
++                    "tx_id": tx.tx_id,
++                    "event": instr["event"],
++                    "data": copy.deepcopy(data),
++                    "commit_seq": 0,
++                    "tick": tick,
+                 })
+             elif op == "assert":
+                 if not eval_expr(instr["cond"], tx.locals):
+-                    tx.status, tx.active = "aborted", False
+-                    tx.abort_reason = str(instr.get("msg", "assertion failed"))
+-                    tx.terminal_tick = tick
++                    self._terminate_tx(
++                        tx,
++                        "aborted",
++                        tick,
++                        abort_reason=str(instr.get("msg", "assertion failed")),
++                    )
+                     return
+             elif op == "abort":
+-                tx.status, tx.active = "aborted", False
+-                tx.abort_reason = str(instr.get("reason", "aborted"))
+-                tx.terminal_tick = tick
++                self._terminate_tx(
++                    tx,
++                    "aborted",
++                    tick,
++                    abort_reason=str(instr.get("reason", "aborted")),
++                )
+                 return
+             elif op == "if":
+                 branch = instr.get("then", []) if eval_expr(instr["cond"], tx.locals) else instr.get("else", [])
+                 if branch:
+                     tx.stack.append(Frame(ops=branch, idx=0))
+             elif op == "or_else":
+-                # Starter limitation: runs only `first` without fallback/union wait
+-                if instr.get("first"):
+-                    tx.stack.append(Frame(ops=instr["first"], idx=0))
++                first_ops = instr.get("first") or []
++                second_ops = instr.get("second") or []
++                if first_ops:
++                    cp = Checkpoint(
++                        write_set=copy.deepcopy(tx.write_set),
++                        emit_buf=copy.deepcopy(tx.emit_buf),
++                        locals=copy.deepcopy(tx.locals),
++                    )
++                    tx.stack.append(
++                        Frame(
++                            ops=first_ops,
++                            idx=0,
++                            is_or_else_first=True,
++                            second_ops=second_ops,
++                            checkpoint=cp,
++                        )
++                    )
+             elif op == "retry":
+-                # Starter limitation: parks blindly without stale check or rollback
+-                tx.status, tx.active = "waiting", False
+-                tx.parks += 1
+-                for var in sorted(tx.read_set.keys()):
+-                    if tx.tx_id not in self.tvars[var].watchers:
+-                        self.tvars[var].watchers.append(tx.tx_id)
+-                        tx.watched_vars.add(var)
+-                return
++                if not self._handle_retry(tx):
++                    return
+             else:
+                 raise EvalError(f"Unknown op: {op!r}")
+ 
+             self._trim_stack(tx)
+ 
+-        if tx.status == "running":
++        if tx.status == "running" and self.reserved_tx_id != tx.tx_id:
+             tx.status = "ready"
+             self.ready_queue.append(tx.tx_id)
+ 
+     def run(self) -> Dict[str, Any]:
+         for tick in range(self.max_ticks):
++            # 1. Submissions
+             arrivals = [tx for tx in self.txs.values() if tx.status == "pending" and tx.submit_at == tick]
+             arrivals.sort(key=lambda t: (-t.priority, t.tx_id))
+             for tx in arrivals:
+                 tx.status = "ready"
+                 self.ready_queue.append(tx.tx_id)
+ 
+-            if not self.ready_queue:
+-                self.ticks_executed = tick + 1
+-                if not self._has_future_activity(tick + 1):
+-                    break
+-                continue
++            # 2. Cancellations
++            for tx_id in self.tx_order:
++                tx = self.txs[tx_id]
++                if tx.status not in TERMINAL_STATUSES and tx.cancel_at is not None and tick >= tx.cancel_at:
++                    self._terminate_tx(tx, "cancelled", tick)
+ 
+-            tx_id = self.ready_queue.popleft()
+-            self._step_tx(self.txs[tx_id], tick)
++            # 3. Deadlines
++            for tx_id in self.tx_order:
++                tx = self.txs[tx_id]
++                if tx.status not in TERMINAL_STATUSES and tx.deadline is not None and tick >= tx.deadline:
++                    self._terminate_tx(tx, "timed_out", tick)
++
++            # 4. Selection & 5. Step
++            selected = self._select_next_tx()
++            if selected is not None:
++                self._step_tx(selected, tick)
++
++            # 6. Quiescence
+             self.ticks_executed = tick + 1
+             if not self._has_future_activity(tick + 1):
+                 break

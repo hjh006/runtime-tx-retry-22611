@@ -1,0 +1,31 @@
+test_long_tx_commits_under_writer_storm (trial.test.TestAntiStarvation) ... ok
+test_reservation_tie_break_order (trial.test.TestAntiStarvation) ... ok
+test_reserved_tx_cancelled_releases_reservation (trial.test.TestAntiStarvation) ... ok
+test_starved_tx_releases_reservation_on_retry_park (trial.test.TestAntiStarvation) ... ok
+test_cancel_and_deadline_all_four_states (trial.test.TestCancellationDeadlinesAndQuiescence) ... ok
+test_max_ticks_zero_and_boundary_deadline (trial.test.TestCancellationDeadlinesAndQuiescence) ... ok
+test_lost_update_prevention (trial.test.TestConflictsAndRollback) ... ok
+test_write_skew_prevention (trial.test.TestConflictsAndRollback) ... ok
+test_zero_leaked_events_on_retry_abort_assert_cancel_deadline (trial.test.TestConflictsAndRollback) ... ok
+test_randomized_transfers_and_waiters_stress (trial.test.TestDeterminismAndStress) ... ok
+test_empty_tx_commits (trial.test.TestIsolationAndOpacity) ... ok
+test_falsy_values_and_deep_copy_isolation (trial.test.TestIsolationAndOpacity) ... ok
+test_no_dirty_reads_and_buffered_writes (trial.test.TestIsolationAndOpacity) ... ok
+test_opacity_prevents_torn_read_pair (trial.test.TestIsolationAndOpacity) ... ok
+test_ryow_preserves_read_set_conflict_check (trial.test.TestIsolationAndOpacity) ... ok
+test_empty_read_set_retry_parks_until_quiescence (trial.test.TestRetryAndOrElse) ... ok
+test_multi_var_wakeup_unsubscribes_all (trial.test.TestRetryAndOrElse) ... ok
+test_nested_or_else_union_watch_and_stale_checks (trial.test.TestRetryAndOrElse) ... ok
+test_or_else_abort_and_assert_and_opacity_never_fallback (trial.test.TestRetryAndOrElse) ... ok
+test_or_else_blind_ryow_not_added_to_read_set (trial.test.TestRetryAndOrElse) ... ok
+test_or_else_checkpoint_rollback_and_union_wait (trial.test.TestRetryAndOrElse) ... ok
+test_or_else_empty_first_and_empty_second (trial.test.TestRetryAndOrElse) ... ok
+test_or_else_second_branch_runs_and_skips_first_emits (trial.test.TestRetryAndOrElse) ... ok
+test_or_else_union_read_set_stale_retry_in_second (trial.test.TestRetryAndOrElse) ... ok
+test_producer_consumer_blocking_retry (trial.test.TestRetryAndOrElse) ... ok
+test_stale_retry_prevents_lost_wakeup (trial.test.TestRetryAndOrElse) ... ok
+
+----------------------------------------------------------------------
+Ran 26 tests in 0.031s
+
+OK

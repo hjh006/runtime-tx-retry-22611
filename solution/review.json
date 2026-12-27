@@ -1,0 +1,39 @@
+{
+  "benchmark_id": "runtime-tx-retry-22611",
+  "order_id": 22611,
+  "category": "concurrency-runtime",
+  "task_type": "feature-implementation",
+  "difficulty": "expert",
+  "stdlib_only": true,
+  "python_min_version": "3.9",
+  "cases": {
+    "total": 40,
+    "core": 16,
+    "edge": 18,
+    "legacy": 6
+  },
+  "verification": {
+    "starter": {
+      "base_tests": "7/7 PASS",
+      "hidden_cases": "8/40 PASS (13.89%)",
+      "expected_discrimination": true
+    },
+    "solution": {
+      "base_tests": "7/7 PASS",
+      "solution_tests": "18/18 PASS",
+      "hidden_cases": "40/40 PASS (100.00%)",
+      "blockers": [],
+      "determinism": true,
+      "answer_patch_exact": true
+    },
+    "mutant": {
+      "mutation_id": "mut_or_else_drop_first_readset",
+      "base_tests": "7/7 PASS",
+      "hidden_cases": "34/40 PASS",
+      "caught_count": 6,
+      "caught_cleanly": true
+    }
+  },
+  "oracle_independence": "tests/oracle.py implements an independent sequential DSL interpreter, formal snapshot-based opacity verifier, version/event replay audit, and wait-queue/cancellation invariant checker without importing starter or solution code.",
+  "provenance": "100% original synthetic code and workloads with MIT + unrestricted non-exclusive AI training/evaluation/derivative grant."
+}

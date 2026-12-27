@@ -1,0 +1,11 @@
+{
+  "id": "mut_or_else_drop_first_readset",
+  "description": "Subtle STM bug: clears first branch read_set when or_else falls back to second branch, breaking union-watchlist wakeup and serializability validation of first branch predicates.",
+  "target_file": "engine.py",
+  "replacements": [
+    {
+      "old": "                # Intentionally retain tx.read_set so union read-set covers\n                # both `first` and `second` for commit validation & waitlists.\n                top.phase = \"second\"",
+      "new": "                # MUTATION FAULT: erroneously discard first branch read_set on fallback\n                tx.read_set.clear()\n                top.phase = \"second\""
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+version = "1.0"
+
+[metadata]
+name = "runtime-tx-retry-22611"
+order_id = "22611"
+category = "concurrency-runtime"
+task_type = "feature-implementation"
+difficulty = "expert"
+language = "python"
+python_min_version = "3.9"
+tags = [
+  "stm",
+  "concurrency-runtime",
+  "optimistic-concurrency",
+  "opacity",
+  "serializability",
+  "anti-starvation",
+  "retry-orelse",
+  "cancellation-cleanup"
+]
+license = "MIT"
+
+[verifier]
+timeout_sec = 120
+entrypoint = "tests/test.sh"
+
+[agent]
+timeout_sec = 900
+
+[environment]
+dockerfile = "environment/Dockerfile"
+workdir = "/app"
+internet_access = false

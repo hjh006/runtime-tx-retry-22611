@@ -1,0 +1,1611 @@
+{
+  "python": "3.9.6",
+  "platform": "darwin",
+  "targets": [
+    "starter",
+    "solution",
+    "mutant",
+    "trial"
+  ],
+  "env_errors": [],
+  "layout_errors": [],
+  "patch_errors": [],
+  "frozen_errors": [],
+  "evaluations": {
+    "starter": {
+      "candidate": "/Users/simon/.gemini/antigravity/scratch/clawhunt-b6/runtime-tx-retry-22611/starter",
+      "base": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "success": true,
+        "failures": []
+      },
+      "cases_total": 40,
+      "cases_passed": 8,
+      "weighted_score": 13.89,
+      "category_scores": {
+        "core": {
+          "passed": 0,
+          "total": 16,
+          "rate": 0.0,
+          "weight": 0.55
+        },
+        "edge": {
+          "passed": 2,
+          "total": 18,
+          "rate": 0.1111,
+          "weight": 0.35
+        },
+        "legacy": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0,
+          "weight": 0.1
+        }
+      },
+      "determinism_ok": true,
+      "blockers": [
+        "serializability_violation",
+        "opacity_violation",
+        "side_effect_leak",
+        "cancellation_violation"
+      ],
+      "results": [
+        {
+          "id": "legacy_01_single_read_write",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_02_sequential_transfers",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_03_branch_and_list_queue",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_04_read_only_no_version_bump",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_05_or_else_first_succeeds",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_06_ryow_single_tx",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_01_lost_update_prevention",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Commit #2 (inc2) committed stale read 'counter': read version 0 != snapshot version 1",
+            "Commit #2 (inc2) writes {'counter': 1} != serializable replay writes {'counter': 2}",
+            "Expected vars['counter']=2, got 1"
+          ],
+          "blockers": [
+            "serializability_violation"
+          ]
+        },
+        {
+          "id": "core_02_write_skew_prevention",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Commit #2 (w_b) committed stale read 'a': read version 0 != snapshot version 1",
+            "Commit #2 (w_b) writes {'b': 0} != serializable replay writes {}",
+            "Invariant sum(['a', 'b']) == 100 failed: got 0"
+          ],
+          "blockers": [
+            "serializability_violation"
+          ]
+        },
+        {
+          "id": "core_03_three_way_write_skew_cycle",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Commit #2 (off2) committed stale read 'd1': read version 0 != snapshot version 1",
+            "Commit #3 (off3) committed stale read 'd1': read version 0 != snapshot version 1",
+            "Commit #3 (off3) committed stale read 'd2': read version 0 != snapshot version 1",
+            "Commit #3 (off3) writes {'d3': 0} != serializable replay writes {}",
+            "Invariant sum(['d1', 'd2', 'd3']) == 1 failed: got 0"
+          ],
+          "blockers": [
+            "serializability_violation"
+          ]
+        },
+        {
+          "id": "core_04_opacity_transfer_invariant",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "OPACITY VIOLATION: tx 't_reader' attempt #1 observed inconsistent snapshot [('a', 50, 0), ('b', 90, 1)] across global commit history",
+            "Expected tx 't_reader' to commit, got status='aborted'",
+            "Expected event multiset {('t_xfer', 'xfer'): 1, ('t_reader', 'sum_ok'): 1}, got {('t_xfer', 'xfer'): 1}",
+            "Expected 't_reader' conflict_retries >= 1, got 0"
+          ],
+          "blockers": [
+            "opacity_violation"
+          ]
+        },
+        {
+          "id": "core_05_opacity_multi_step_division_guard",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "OPACITY VIOLATION: tx 't_div' attempt #1 observed inconsistent snapshot [('valid', 1, 0), ('denom', 0, 1)] across global commit history",
+            "Expected tx 't_div' to commit, got status='aborted'",
+            "Expected 't_div' conflict_retries >= 1, got 0"
+          ],
+          "blockers": [
+            "opacity_violation"
+          ]
+        },
+        {
+          "id": "core_06_abort_zero_leak_writes_and_emits",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Event #0 ({'tx_id': 't_ab', 'event': 'leaked_ev', 'data': {'x': 1}, 'commit_seq': 0, 'tick': 4}) has invalid commit_seq=0 (uncommitted leak)",
+            "Event #2 ({'tx_id': 't_ab', 'event': 'leaked_ev2', 'data': {'x': 2}, 'commit_seq': 0, 'tick': 10}) has invalid commit_seq=0 (uncommitted leak)",
+            "Commit #1 (t_obs) writes {'seen_a': 999} != serializable replay writes {'seen_a': 10}",
+            "Commit #1 (t_obs) events [('clean_obs', {'a': 999})] != serializable replay events [('clean_obs', {'a': 10})]",
+            "Final vars {'a': 999, 'b': 888, 'c': 777, 'seen_a': 999} != committed replay state {'a': 10, 'b': 20, 'c': 30, 'seen_a': 999} (uncommitted write leak)",
+            "OPACITY VIOLATION: tx 't_obs' attempt #1 observed inconsistent snapshot [('a', 999, 0)] across global commit history",
+            "Expected vars['a']=10, got 999",
+            "Expected vars['b']=20, got 888",
+            "Expected vars['c']=30, got 777",
+            "Expected vars['seen_a']=10, got 999",
+            "Expected events [('t_obs', 'clean_obs')], got [('t_ab', 'leaked_ev'), ('t_obs', 'clean_obs'), ('t_ab', 'leaked_ev2')]",
+            "Forbidden event 'leaked_ev' leaked into global events",
+            "Forbidden event 'leaked_ev2' leaked into global events"
+          ],
+          "blockers": [
+            "side_effect_leak",
+            "serializability_violation",
+            "opacity_violation"
+          ]
+        },
+        {
+          "id": "core_07_assert_failure_rollback_isolation",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Event #0 ({'tx_id': 't_bad', 'event': 'bad_withdraw', 'data': {}, 'commit_seq': 0, 'tick': 4}) has invalid commit_seq=0 (uncommitted leak)",
+            "Expected events [('t_good', 'deposit_ok')], got [('t_bad', 'bad_withdraw'), ('t_good', 'deposit_ok')]",
+            "Forbidden event 'bad_withdraw' leaked into global events"
+          ],
+          "blockers": [
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "core_08_conflict_retry_no_duplicate_emits",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Commit #2 (tx2) committed stale read 'k': read version 0 != snapshot version 1",
+            "Commit #2 (tx2) writes {'k': 20} != serializable replay writes {'k': 30}",
+            "Commit #2 (tx2) events [('tx2_done', {'prev': 0})] != serializable replay events [('tx2_done', {'prev': 10})]",
+            "Expected vars['k']=30, got 20"
+          ],
+          "blockers": [
+            "serializability_violation",
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "core_09_starvation_long_tx_vs_writer_storm",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Commit #2 (w_01) committed stale read 'v0': read version 0 != snapshot version 1",
+            "Commit #3 (w_02) committed stale read 'v0': read version 1 != snapshot version 2",
+            "Commit #4 (w_03) committed stale read 'v0': read version 2 != snapshot version 3",
+            "Commit #4 (w_03) writes {'v0': 3} != serializable replay writes {'v0': 4}",
+            "Commit #5 (w_04) committed stale read 'v0': read version 2 != snapshot version 4",
+            "Commit #6 (w_05) committed stale read 'v0': read version 3 != snapshot version 5",
+            "Commit #6 (w_05) writes {'v0': 4} != serializable replay writes {'v0': 5}",
+            "Commit #7 (w_06) committed stale read 'v0': read version 4 != snapshot version 6",
+            "Commit #8 (w_07) committed stale read 'v0': read version 5 != snapshot version 7",
+            "Commit #8 (w_07) writes {'v0': 5} != serializable replay writes {'v0': 6}",
+            "Commit #9 (w_08) committed stale read 'v0': read version 5 != snapshot version 8",
+            "Commit #10 (w_09) committed stale read 'v0': read version 6 != snapshot version 9",
+            "Commit #10 (w_09) writes {'v0': 6} != serializable replay writes {'v0': 7}",
+            "Commit #11 (w_10) committed stale read 'v0': read version 7 != snapshot version 10",
+            "Commit #12 (w_11) committed stale read 'v0': read version 8 != snapshot version 11",
+            "Commit #12 (w_11) writes {'v0': 7} != serializable replay writes {'v0': 8}",
+            "Commit #13 (t_long) committed stale read 'v0': read version 0 != snapshot version 12",
+            "Commit #13 (t_long) writes {'snap_sum': 30, 'v0': 100} != serializable replay writes {'snap_sum': 37, 'v0': 107}",
+            "Commit #13 (t_long) events [('long_committed', {'sum': 30})] != serializable replay events [('long_committed', {'sum': 37})]",
+            "Final vars {'snap_sum': 30, 'v0': 7, 'v1': 5, 'v2': 10, 'v3': 15} != committed replay state {'v0': 100, 'v1': 5, 'v2': 10, 'v3': 15, 'snap_sum': 30} (uncommitted write leak)",
+            "OPACITY VIOLATION: tx 'w_01' attempt #1 observed inconsistent snapshot [('v0', 1, 0)] across global commit history",
+            "OPACITY VIOLATION: tx 'w_02' attempt #1 observed inconsistent snapshot [('v0', 2, 1)] across global commit history",
+            "OPACITY VIOLATION: tx 'w_04' attempt #1 observed inconsistent snapshot [('v0', 3, 2)] across global commit history",
+            "OPACITY VIOLATION: tx 'w_06' attempt #1 observed inconsistent snapshot [('v0', 4, 4)] across global commit history",
+            "OPACITY VIOLATION: tx 'w_08' attempt #1 observed inconsistent snapshot [('v0', 5, 5)] across global commit history",
+            "OPACITY VIOLATION: tx 'w_09' attempt #1 observed inconsistent snapshot [('v0', 5, 6)] across global commit history",
+            "OPACITY VIOLATION: tx 'w_10' attempt #1 observed inconsistent snapshot [('v0', 6, 7)] across global commit history",
+            "OPACITY VIOLATION: tx 'w_11' attempt #1 observed inconsistent snapshot [('v0', 6, 8)] across global commit history",
+            "Expected vars['v0']=112, got 7",
+            "Expected 't_long' conflict_retries >= 1, got 0"
+          ],
+          "blockers": [
+            "serializability_violation",
+            "side_effect_leak",
+            "opacity_violation"
+          ]
+        },
+        {
+          "id": "core_10_symmetric_livelock_resolution",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Commit #2 (sym_1) committed stale read 'x': read version 0 != snapshot version 1",
+            "Commit #2 (sym_1) committed stale read 'y': read version 0 != snapshot version 1",
+            "Commit #2 (sym_1) committed stale read 'z': read version 0 != snapshot version 1",
+            "Commit #2 (sym_1) writes {'x': 1, 'y': 2, 'z': 3} != serializable replay writes {'x': 2, 'y': 4, 'z': 6}",
+            "Commit #3 (sym_2) committed stale read 'x': read version 0 != snapshot version 2",
+            "Commit #3 (sym_2) committed stale read 'y': read version 0 != snapshot version 2",
+            "Commit #3 (sym_2) committed stale read 'z': read version 0 != snapshot version 2",
+            "Commit #3 (sym_2) writes {'x': 1, 'y': 2, 'z': 3} != serializable replay writes {'x': 2, 'y': 4, 'z': 6}",
+            "Commit #4 (sym_3) committed stale read 'x': read version 0 != snapshot version 3",
+            "Commit #4 (sym_3) committed stale read 'y': read version 0 != snapshot version 3",
+            "Commit #4 (sym_3) committed stale read 'z': read version 0 != snapshot version 3",
+            "Commit #4 (sym_3) writes {'x': 1, 'y': 2, 'z': 3} != serializable replay writes {'x': 2, 'y': 4, 'z': 6}",
+            "Expected vars['x']=4, got 1",
+            "Expected vars['y']=8, got 2",
+            "Expected vars['z']=12, got 3"
+          ],
+          "blockers": [
+            "serializability_violation"
+          ]
+        },
+        {
+          "id": "core_11_blocking_retry_producer_consumer",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Expected tx 'consumer' to commit, got status='waiting'",
+            "Expected vars['q']=[], got ['msg_1']",
+            "Expected vars['consumed']=['msg_1'], got []",
+            "Expected events [('producer', 'pushed'), ('consumer', 'popped')], got [('producer', 'pushed')]",
+            "Expected commit order producer (1) < consumer (None)",
+            "Expected all watchlists empty, found {'q': ['consumer']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "core_12_retry_stale_readset_no_lost_wakeup",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_waiter' to commit, got status='waiting'",
+            "Expected vars['y']=42, got 0",
+            "Expected 't_waiter' stale_retries >= 1, got 0",
+            "Expected all watchlists empty, found {'x': ['t_waiter']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "core_13_or_else_fallback_rollback_first",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Event #0 ({'tx_id': 't_or', 'event': 'first_leak', 'data': {}, 'commit_seq': 0, 'tick': 2}) has invalid commit_seq=0 (uncommitted leak)",
+            "Final vars {'ch1': 0, 'ch2': 7, 'out': 0, 'scratch': 999} != committed replay state {'ch1': 0, 'ch2': 7, 'scratch': 0, 'out': 0} (uncommitted write leak)",
+            "Expected tx 't_or' to commit, got status='waiting'",
+            "Expected vars['scratch']=0, got 999",
+            "Expected vars['out']=7, got 0",
+            "Expected events [('t_or', 'second_ok')], got [('t_or', 'first_leak')]",
+            "Forbidden event 'first_leak' leaked into global events",
+            "Expected 't_or' committed read_set to contain ['ch1', 'ch2'], missing ['ch1', 'ch2'] (actual=[])",
+            "Expected all watchlists empty, found {'ch1': ['t_or']}"
+          ],
+          "blockers": [
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "core_14_or_else_union_wait_wake_from_first",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Expected tx 'consumer' to commit, got status='waiting'",
+            "Expected vars['out']=55, got 0",
+            "Expected events [('consumer', 'from_ch1')], got []",
+            "Expected all watchlists empty, found {'ch1': ['consumer']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "core_15_or_else_union_wait_wake_from_second",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Expected tx 'consumer' to commit, got status='waiting'",
+            "Expected vars['out']=88, got 0",
+            "Expected events [('consumer', 'from_ch2')], got []",
+            "Expected all watchlists empty, found {'ch1': ['consumer']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "core_16_cancel_parked_multi_tvar_waiter_cleanup",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Expected tx 'waiter' status='cancelled', got 'waiting'",
+            "Expected all watchlists empty, found {'a': ['waiter'], 'b': ['waiter'], 'c': ['waiter']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_01_nested_or_else_three_way_left",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_nest' to commit, got status='waiting'",
+            "Expected vars['out']=101, got 0",
+            "Expected all watchlists empty, found {'c1': ['t_nest']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_02_nested_or_else_three_way_middle",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_nest' to commit, got status='waiting'",
+            "Expected vars['out']=202, got 0",
+            "Expected all watchlists empty, found {'c1': ['t_nest']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_03_or_else_preserves_outer_writes_and_emits",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Event #0 ({'tx_id': 't_outer', 'event': 'outer_start', 'data': {'t': 7}, 'commit_seq': 0, 'tick': 2}) has invalid commit_seq=0 (uncommitted leak)",
+            "Event #1 ({'tx_id': 't_outer', 'event': 'first_bad', 'data': {}, 'commit_seq': 0, 'tick': 7}) has invalid commit_seq=0 (uncommitted leak)",
+            "Final vars {'bad': 9, 'ch': 0, 'log': 2, 'out': 0} != committed replay state {'log': 0, 'bad': 0, 'ch': 0, 'out': 0} (uncommitted write leak)",
+            "Expected tx 't_outer' to commit, got status='waiting'",
+            "Expected vars['log']=1, got 2",
+            "Expected vars['bad']=0, got 9",
+            "Expected vars['out']=8, got 0",
+            "Expected events [('t_outer', 'outer_start'), ('t_outer', 'second_done')], got [('t_outer', 'outer_start'), ('t_outer', 'first_bad')]",
+            "Forbidden event 'first_bad' leaked into global events"
+          ],
+          "blockers": [
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "edge_04_or_else_exception_propagates_no_fallback",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Event #0 ({'tx_id': 't_err', 'event': 'err_leak', 'data': {}, 'commit_seq': 0, 'tick': 2}) has invalid commit_seq=0 (uncommitted leak)",
+            "Final vars {'a': 99, 'out': 0} != committed replay state {'a': 1, 'out': 0} (uncommitted write leak)",
+            "Expected vars['a']=1, got 99",
+            "Forbidden event 'err_leak' leaked into global events"
+          ],
+          "blockers": [
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "edge_05_or_else_commit_validation_includes_first_readset",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_or' to commit, got status='waiting'",
+            "Expected vars['out']=99, got 0",
+            "Expected events [('t_or', 'took_first')], got []",
+            "Expected 't_or' conflict_retries >= 1, got 0"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_06_or_else_stale_union_retry_from_first_branch",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_or' to commit, got status='waiting'",
+            "Expected vars['out']=77, got 0",
+            "Expected 't_or' stale_retries >= 1, got 0",
+            "Expected all watchlists empty, found {'ch1': ['t_or']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_07_opacity_aba_version_bump",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Commit #3 (t_reader) committed stale read 'a': read version 0 != snapshot version 2",
+            "Commit #3 (t_reader) writes {'out': [20, 0]} != serializable replay writes {'out': [10, 0]}",
+            "OPACITY VIOLATION: tx 't_reader' attempt #1 observed inconsistent snapshot [('a', 20, 0), ('b', 0, 1)] across global commit history",
+            "Expected vars['out']=[10, 0], got [20, 0]",
+            "Expected 't_reader' conflict_retries >= 1, got 0"
+          ],
+          "blockers": [
+            "serializability_violation",
+            "opacity_violation"
+          ]
+        },
+        {
+          "id": "edge_08_ryow_after_global_read_conflict_detected",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Commit #2 (t1) committed stale read 'a': read version 0 != snapshot version 1",
+            "Commit #2 (t1) writes {'a': 11, 'b': 101} != serializable replay writes {'a': 111, 'b': 111}",
+            "Final vars {'a': 101, 'b': 101} != committed replay state {'a': 11, 'b': 101} (uncommitted write leak)",
+            "Expected vars['a']=111, got 101",
+            "Expected vars['b']=111, got 101",
+            "Expected 't1' conflict_retries >= 1, got 0"
+          ],
+          "blockers": [
+            "serializability_violation",
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "edge_09_blind_write_no_spurious_conflict",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_10_snapshot_extension_disjoint_commit",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_11_cancel_one_of_three_shared_waiters",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 'w1' status='committed', got 'waiting'",
+            "Expected tx 'w2' status='cancelled', got 'waiting'",
+            "Expected tx 'w3' status='committed', got 'waiting'",
+            "Expected vars['w1_ok']=9, got 0",
+            "Expected vars['w3_ok']=9, got 0",
+            "Expected all watchlists empty, found {'sig': ['w1', 'w2', 'w3']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_12_cancel_running_tx_discards_tentative_writes",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Transaction 't_mid' committed at tick 5 on/after cancel_at=3",
+            "Expected tx 't_mid' status='cancelled', got 'committed'",
+            "Expected vars['x']=5, got 500",
+            "Expected vars['y']=5, got 600",
+            "Expected versions['x']=0, got 1",
+            "Expected versions['y']=0, got 1",
+            "Forbidden event 'mid_leak' leaked into global events"
+          ],
+          "blockers": [
+            "cancellation_violation",
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "edge_13_cancel_before_submit_never_runs",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Transaction 't_never' committed at tick 12 on/after cancel_at=4",
+            "Expected tx 't_never' status='cancelled', got 'committed'",
+            "Expected vars['x']=1, got 99",
+            "Forbidden event 'never_ev' leaked into global events",
+            "Expected 't_never' attempts == 0, got 1"
+          ],
+          "blockers": [
+            "cancellation_violation",
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "edge_14_deadline_expiry_on_parked_waiter",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_to' status='timed_out', got 'waiting'",
+            "Expected all watchlists empty, found {'a': ['t_to'], 'b': ['t_to']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_15_escalated_tx_calls_retry_releases_reservation",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "OPACITY VIOLATION: tx 't_esc' attempt #1 observed inconsistent snapshot [('v0', 0, 0), ('v0', 1, 1), ('gate', 0, 0)] across global commit history",
+            "Expected tx 't_esc' to commit, got status='waiting'",
+            "Expected vars['done']=2, got -1",
+            "Expected 't_esc' conflict_retries >= 2, got 0",
+            "Expected all watchlists empty, found {'gate': ['t_esc'], 'v0': ['t_esc']}"
+          ],
+          "blockers": [
+            "opacity_violation"
+          ]
+        },
+        {
+          "id": "edge_16_escalated_tx_cancelled_releases_reservation",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "OPACITY VIOLATION: tx 't_victim' attempt #1 observed inconsistent snapshot [('v0', 0, 0), ('v0', 1, 1)] across global commit history",
+            "Expected tx 't_victim' status='cancelled', got 'committed'",
+            "Expected vars['v0']=2, got 1000",
+            "Expected vars['out']=12, got 1010",
+            "Expected 't_victim' conflict_retries >= 2, got 0"
+          ],
+          "blockers": [
+            "opacity_violation"
+          ]
+        },
+        {
+          "id": "edge_17_retry_with_empty_readset_cancelled_cleanly",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_empty_retry' status='cancelled', got 'waiting'"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_18_multi_item_bounded_channel_pipeline",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "OPACITY VIOLATION: tx 'auditor' attempt #1 observed inconsistent snapshot [('q1', [], 0), ('q2', ['item_B'], 1), ('consumed', [], 0), ('produced', 2, 1)] across global commit history",
+            "Expected tx 'ghost_waiter' status='cancelled', got 'waiting'",
+            "Expected tx 'cons_or' status='committed', got 'waiting'",
+            "Expected tx 'cons_q1' status='committed', got 'waiting'",
+            "Expected tx 'auditor' status='committed', got 'aborted'",
+            "Expected vars['q1']=[], got ['item_A']",
+            "Expected vars['q2']=[], got ['item_B']",
+            "Expected vars['audit_ok']=1, got 0",
+            "Expected all watchlists empty, found {'q1': ['cons_q1', 'cons_or', 'ghost_waiter'], 'q2': ['ghost_waiter']}"
+          ],
+          "blockers": [
+            "opacity_violation"
+          ]
+        }
+      ],
+      "verdict": "PASS (base green, missing STM features fail hidden suite)"
+    },
+    "solution": {
+      "candidate": "/Users/simon/.gemini/antigravity/scratch/clawhunt-b6/runtime-tx-retry-22611/solution",
+      "base": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "success": true,
+        "failures": []
+      },
+      "cases_total": 40,
+      "cases_passed": 40,
+      "weighted_score": 100.0,
+      "category_scores": {
+        "core": {
+          "passed": 16,
+          "total": 16,
+          "rate": 1.0,
+          "weight": 0.55
+        },
+        "edge": {
+          "passed": 18,
+          "total": 18,
+          "rate": 1.0,
+          "weight": 0.35
+        },
+        "legacy": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0,
+          "weight": 0.1
+        }
+      },
+      "determinism_ok": true,
+      "blockers": [],
+      "results": [
+        {
+          "id": "legacy_01_single_read_write",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_02_sequential_transfers",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_03_branch_and_list_queue",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_04_read_only_no_version_bump",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_05_or_else_first_succeeds",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_06_ryow_single_tx",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_01_lost_update_prevention",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_02_write_skew_prevention",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_03_three_way_write_skew_cycle",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_04_opacity_transfer_invariant",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_05_opacity_multi_step_division_guard",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_06_abort_zero_leak_writes_and_emits",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_07_assert_failure_rollback_isolation",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_08_conflict_retry_no_duplicate_emits",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_09_starvation_long_tx_vs_writer_storm",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_10_symmetric_livelock_resolution",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_11_blocking_retry_producer_consumer",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_12_retry_stale_readset_no_lost_wakeup",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_13_or_else_fallback_rollback_first",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_14_or_else_union_wait_wake_from_first",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_15_or_else_union_wait_wake_from_second",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_16_cancel_parked_multi_tvar_waiter_cleanup",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_01_nested_or_else_three_way_left",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_02_nested_or_else_three_way_middle",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_03_or_else_preserves_outer_writes_and_emits",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_04_or_else_exception_propagates_no_fallback",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_05_or_else_commit_validation_includes_first_readset",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_06_or_else_stale_union_retry_from_first_branch",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_07_opacity_aba_version_bump",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_08_ryow_after_global_read_conflict_detected",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_09_blind_write_no_spurious_conflict",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_10_snapshot_extension_disjoint_commit",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_11_cancel_one_of_three_shared_waiters",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_12_cancel_running_tx_discards_tentative_writes",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_13_cancel_before_submit_never_runs",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_14_deadline_expiry_on_parked_waiter",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_15_escalated_tx_calls_retry_releases_reservation",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_16_escalated_tx_cancelled_releases_reservation",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_17_retry_with_empty_readset_cancelled_cleanly",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_18_multi_item_bounded_channel_pipeline",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        }
+      ],
+      "solution_tests": {
+        "success": true,
+        "returncode": 0
+      },
+      "verdict": "PASS (100% base + solution + hidden, 0 blockers)"
+    },
+    "mutant": {
+      "candidate": "/var/folders/lg/kkgs281s5clcv5svq0s11qz00000gn/T/tmp8k98u8ce/mutant",
+      "base": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "success": true,
+        "failures": []
+      },
+      "cases_total": 40,
+      "cases_passed": 34,
+      "weighted_score": 85.35,
+      "category_scores": {
+        "core": {
+          "passed": 14,
+          "total": 16,
+          "rate": 0.875,
+          "weight": 0.55
+        },
+        "edge": {
+          "passed": 14,
+          "total": 18,
+          "rate": 0.7778,
+          "weight": 0.35
+        },
+        "legacy": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0,
+          "weight": 0.1
+        }
+      },
+      "determinism_ok": true,
+      "blockers": [
+        "serializability_violation",
+        "side_effect_leak"
+      ],
+      "results": [
+        {
+          "id": "legacy_01_single_read_write",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_02_sequential_transfers",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_03_branch_and_list_queue",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_04_read_only_no_version_bump",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_05_or_else_first_succeeds",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_06_ryow_single_tx",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_01_lost_update_prevention",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_02_write_skew_prevention",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_03_three_way_write_skew_cycle",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_04_opacity_transfer_invariant",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_05_opacity_multi_step_division_guard",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_06_abort_zero_leak_writes_and_emits",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_07_assert_failure_rollback_isolation",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_08_conflict_retry_no_duplicate_emits",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_09_starvation_long_tx_vs_writer_storm",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_10_symmetric_livelock_resolution",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_11_blocking_retry_producer_consumer",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_12_retry_stale_readset_no_lost_wakeup",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_13_or_else_fallback_rollback_first",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Expected 't_or' committed read_set to contain ['ch1', 'ch2'], missing ['ch1'] (actual=['ch2'])"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "core_14_or_else_union_wait_wake_from_first",
+          "category": "core",
+          "passed": false,
+          "errors": [
+            "Expected tx 'consumer' to commit, got status='waiting'",
+            "Expected vars['out']=55, got 0",
+            "Expected events [('consumer', 'from_ch1')], got []",
+            "Expected all watchlists empty, found {'ch2': ['consumer']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "core_15_or_else_union_wait_wake_from_second",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_16_cancel_parked_multi_tvar_waiter_cleanup",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_01_nested_or_else_three_way_left",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_nest' to commit, got status='waiting'",
+            "Expected vars['out']=101, got 0",
+            "Expected all watchlists empty, found {'c3': ['t_nest']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_02_nested_or_else_three_way_middle",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_nest' to commit, got status='waiting'",
+            "Expected vars['out']=202, got 0",
+            "Expected all watchlists empty, found {'c3': ['t_nest']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_03_or_else_preserves_outer_writes_and_emits",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_04_or_else_exception_propagates_no_fallback",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_05_or_else_commit_validation_includes_first_readset",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Commit #2 (t_or) writes {'out': -1} != serializable replay writes {'out': 99}",
+            "Commit #2 (t_or) events [('took_second', {})] != serializable replay events [('took_first', {})]",
+            "Expected vars['out']=99, got -1",
+            "Expected events [('t_or', 'took_first')], got [('t_or', 'took_second')]",
+            "Forbidden event 'took_second' leaked into global events",
+            "Expected 't_or' conflict_retries >= 1, got 0"
+          ],
+          "blockers": [
+            "serializability_violation",
+            "side_effect_leak"
+          ]
+        },
+        {
+          "id": "edge_06_or_else_stale_union_retry_from_first_branch",
+          "category": "edge",
+          "passed": false,
+          "errors": [
+            "Expected tx 't_or' to commit, got status='waiting'",
+            "Expected vars['out']=77, got 0",
+            "Expected 't_or' stale_retries >= 1, got 0",
+            "Expected all watchlists empty, found {'ch2': ['t_or']}"
+          ],
+          "blockers": []
+        },
+        {
+          "id": "edge_07_opacity_aba_version_bump",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_08_ryow_after_global_read_conflict_detected",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_09_blind_write_no_spurious_conflict",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_10_snapshot_extension_disjoint_commit",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_11_cancel_one_of_three_shared_waiters",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_12_cancel_running_tx_discards_tentative_writes",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_13_cancel_before_submit_never_runs",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_14_deadline_expiry_on_parked_waiter",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_15_escalated_tx_calls_retry_releases_reservation",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_16_escalated_tx_cancelled_releases_reservation",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_17_retry_with_empty_readset_cancelled_cleanly",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_18_multi_item_bounded_channel_pipeline",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        }
+      ],
+      "mutation_id": "mut_or_else_drop_first_readset",
+      "caught_by": [
+        "core_13_or_else_fallback_rollback_first",
+        "core_14_or_else_union_wait_wake_from_first",
+        "edge_01_nested_or_else_three_way_left",
+        "edge_02_nested_or_else_three_way_middle",
+        "edge_05_or_else_commit_validation_includes_first_readset",
+        "edge_06_or_else_stale_union_retry_from_first_branch"
+      ],
+      "verdict": "PASS (caught by 6 hidden cases)"
+    },
+    "trial": {
+      "candidate": "/Users/simon/.gemini/antigravity/scratch/clawhunt-b6/runtime-tx-retry-22611/trial",
+      "base": {
+        "total": 7,
+        "passed": 7,
+        "failed": 0,
+        "success": true,
+        "failures": []
+      },
+      "cases_total": 40,
+      "cases_passed": 40,
+      "weighted_score": 100.0,
+      "category_scores": {
+        "core": {
+          "passed": 16,
+          "total": 16,
+          "rate": 1.0,
+          "weight": 0.55
+        },
+        "edge": {
+          "passed": 18,
+          "total": 18,
+          "rate": 1.0,
+          "weight": 0.35
+        },
+        "legacy": {
+          "passed": 6,
+          "total": 6,
+          "rate": 1.0,
+          "weight": 0.1
+        }
+      },
+      "determinism_ok": true,
+      "blockers": [],
+      "results": [
+        {
+          "id": "legacy_01_single_read_write",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_02_sequential_transfers",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_03_branch_and_list_queue",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_04_read_only_no_version_bump",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_05_or_else_first_succeeds",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "legacy_06_ryow_single_tx",
+          "category": "legacy",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_01_lost_update_prevention",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_02_write_skew_prevention",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_03_three_way_write_skew_cycle",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_04_opacity_transfer_invariant",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_05_opacity_multi_step_division_guard",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_06_abort_zero_leak_writes_and_emits",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_07_assert_failure_rollback_isolation",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_08_conflict_retry_no_duplicate_emits",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_09_starvation_long_tx_vs_writer_storm",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_10_symmetric_livelock_resolution",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_11_blocking_retry_producer_consumer",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_12_retry_stale_readset_no_lost_wakeup",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_13_or_else_fallback_rollback_first",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_14_or_else_union_wait_wake_from_first",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_15_or_else_union_wait_wake_from_second",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "core_16_cancel_parked_multi_tvar_waiter_cleanup",
+          "category": "core",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_01_nested_or_else_three_way_left",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_02_nested_or_else_three_way_middle",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_03_or_else_preserves_outer_writes_and_emits",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_04_or_else_exception_propagates_no_fallback",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_05_or_else_commit_validation_includes_first_readset",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_06_or_else_stale_union_retry_from_first_branch",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_07_opacity_aba_version_bump",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_08_ryow_after_global_read_conflict_detected",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_09_blind_write_no_spurious_conflict",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_10_snapshot_extension_disjoint_commit",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_11_cancel_one_of_three_shared_waiters",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_12_cancel_running_tx_discards_tentative_writes",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_13_cancel_before_submit_never_runs",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_14_deadline_expiry_on_parked_waiter",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_15_escalated_tx_calls_retry_releases_reservation",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_16_escalated_tx_cancelled_releases_reservation",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_17_retry_with_empty_readset_cancelled_cleanly",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        },
+        {
+          "id": "edge_18_multi_item_bounded_channel_pipeline",
+          "category": "edge",
+          "passed": true,
+          "errors": [],
+          "blockers": []
+        }
+      ],
+      "verdict": "PASS"
+    }
+  },
+  "passed": true
+}

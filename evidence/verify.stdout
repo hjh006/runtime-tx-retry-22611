@@ -1,0 +1,17 @@
+=== ClawHunt B6 Benchmark Verifier (Order #22611: runtime-tx-retry-22611) ===
+Runtime: Python 3.9.6 on darwin | Targets: starter, solution, mutant, trial
+  [OK] Environment
+  [OK] Repo layout
+  [OK] answer.patch
+  [OK] Frozen check
+
+[STARTER ] base=7/7 | hidden=8/40 (13.89%) | blockers=['serializability_violation', 'opacity_violation', 'side_effect_leak', 'cancellation_violation']
+           verdict: PASS (base green, missing STM features fail hidden suite)
+[SOLUTION] base=7/7 | hidden=40/40 (100.00%) | blockers=[] | solution/test.py: PASS
+           verdict: PASS (100% base + solution + hidden, 0 blockers)
+[MUTANT  ] base=7/7 | hidden=34/40 (85.35%) | blockers=['serializability_violation', 'side_effect_leak'] | caught_by: 6 cases (mut_or_else_drop_first_readset)
+           verdict: PASS (caught by 6 hidden cases)
+[TRIAL   ] base=7/7 | hidden=40/40 (100.00%) | blockers=[]
+           verdict: PASS
+
+OVERALL VERIFICATION: PASS

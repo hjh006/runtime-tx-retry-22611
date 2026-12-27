@@ -1,0 +1,43 @@
+{
+  "benchmark_id": "runtime-tx-retry-22611",
+  "order_id": 22611,
+  "candidate": "trial",
+  "model": "Google Gemini Pro (independent blind-context trial)",
+  "prepared_at_utc": "2026-12-27T12:47:06Z",
+  "collected_at_utc": "2026-12-27T12:51:19Z",
+  "engine_sha256": "3a8dbd71d6553d4b9771ea6314903daa97835d82916664a5672466cf32c53d17",
+  "automated_evaluation": {
+    "base_tests": "7/7 PASS",
+    "self_tests": "26/26 PASS",
+    "hidden_cases": "40/40 PASS (100.00%)",
+    "core": "16/16",
+    "edge": "18/18",
+    "legacy": "6/6",
+    "blockers": [],
+    "automated_score": 60.0,
+    "automated_max": 60.0
+  },
+  "structured_review": {
+    "code_quality": {
+      "Q1_correctness_and_architecture": 10,
+      "Q2_opacity_and_contention_safety": 10
+    },
+    "test_quality": {
+      "T1_serializability_and_opacity_tests": 5,
+      "T2_retry_or_else_and_starvation_tests": 5,
+      "T3_cancellation_and_regression_tests": 5
+    },
+    "modification_scope": {
+      "S_scope_compliance": 3
+    },
+    "code_conventions": {
+      "F_readability_and_stdlib_hygiene": 2
+    },
+    "review_score": 40.0,
+    "review_max": 40.0,
+    "notes": "Blind trial cleanly preserved all starter files, implemented full buffered RYOW + strict opacity + atomic commit/emit + starvation reservation + nested or_else union read-set + leak-free cancellation cleanup in pure stdlib Python, and authored 26 independent self-tests including randomized invariant checks."
+  },
+  "total_score": 100.0,
+  "total_max": 100.0,
+  "verdict": "PASS"
+}
